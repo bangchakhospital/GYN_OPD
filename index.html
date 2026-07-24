@@ -1,0 +1,1697 @@
+<html lang="th"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#fff7f8">
+  <title>Luna Cycle — บันทึกรอบเดือน</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Thai"', '"IBM Plex Sans Thai"', 'ui-sans-serif', 'system-ui', 'sans-serif']
+          },
+          colors: {
+            coral: {
+              50: '#fff5f6',
+              100: '#ffe8eb',
+              200: '#ffcfd5',
+              300: '#ffabb6',
+              400: '#ff7789',
+              500: '#f64f67',
+              600: '#dd2e4c',
+              700: '#ba203d'
+            },
+            plum: '#4b244a',
+            lilac: '#8e75c6',
+            mint: '#74c9b4'
+          },
+          boxShadow: {
+            soft: '0 18px 50px rgba(87, 42, 67, .09)',
+            glow: '0 12px 35px rgba(246, 79, 103, .22)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap');
+
+    :root {
+      color-scheme: light;
+      --bg: #fff9fa;
+      --card: rgba(255, 255, 255, .88);
+      --ink: #382331;
+      --muted: #846f7c;
+      --line: #f1e5ea;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 3%, rgba(255, 207, 213, .68), transparent 25rem),
+        radial-gradient(circle at 92% 18%, rgba(220, 210, 244, .62), transparent 24rem),
+        linear-gradient(160deg, #fffafa 0%, #fff7f8 46%, #fbf8ff 100%);
+    }
+
+    button, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 3px solid rgba(246, 79, 103, .25);
+      outline-offset: 2px;
+    }
+
+    .glass {
+      background: var(--card);
+      border: 1px solid rgba(255, 255, 255, .9);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .nav-item.active {
+      color: #dd2e4c;
+      background: #fff0f2;
+      box-shadow: inset 3px 0 0 #f64f67;
+    }
+
+    .mobile-nav-item.active {
+      color: #dd2e4c;
+    }
+
+    .mobile-nav-item.active .nav-dot {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .cycle-ring {
+      --progress: 0deg;
+      position: relative;
+      width: min(260px, 72vw);
+      aspect-ratio: 1;
+      border-radius: 9999px;
+      background: conic-gradient(#f64f67 var(--progress), #ffe4e8 0);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 25px 55px rgba(246, 79, 103, .22);
+    }
+
+    .cycle-ring::before {
+      content: "";
+      position: absolute;
+      inset: 15px;
+      border-radius: inherit;
+      background: linear-gradient(145deg, #fff, #fff7f8);
+      box-shadow: inset 0 0 0 1px rgba(246, 79, 103, .08);
+    }
+
+    .cycle-ring-content { position: relative; z-index: 1; }
+
+    .calendar-cell {
+      position: relative;
+      min-height: 76px;
+      border-radius: 18px;
+      transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+    }
+
+    .calendar-cell:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(79, 42, 62, .08);
+    }
+
+    .calendar-cell.today {
+      box-shadow: inset 0 0 0 2px #f64f67;
+    }
+
+    .calendar-cell.selected {
+      outline: 3px solid rgba(246, 79, 103, .24);
+      outline-offset: 2px;
+    }
+
+    .day-period {
+      background: linear-gradient(145deg, #ff8b9a, #f64f67);
+      color: white;
+    }
+
+    .day-predicted {
+      background: repeating-linear-gradient(135deg, #fff0f2 0, #fff0f2 7px, #ffe4e8 7px, #ffe4e8 14px);
+    }
+
+    .day-fertile {
+      background: #eefaf6;
+      color: #2f7f6b;
+    }
+
+    .day-ovulation {
+      background: linear-gradient(145deg, #8bd7c4, #58b9a2);
+      color: white;
+    }
+
+    .symptom-dot {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: currentColor;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      box-shadow: 11px 0 0 currentColor, -11px 0 0 currentColor;
+      opacity: .75;
+    }
+
+    .choice-chip input { position: absolute; opacity: 0; pointer-events: none; }
+    .choice-chip span {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .45rem;
+      min-height: 44px;
+      padding: .7rem .9rem;
+      border: 1px solid #f0e1e7;
+      border-radius: 14px;
+      background: #fff;
+      color: #735e6b;
+      cursor: pointer;
+      transition: all .18s ease;
+    }
+    .choice-chip input:checked + span {
+      color: #ba203d;
+      border-color: #ffabb6;
+      background: #fff0f2;
+      box-shadow: 0 7px 18px rgba(246, 79, 103, .12);
+      transform: translateY(-1px);
+    }
+
+    .toast {
+      transform: translate(-50%, 140%);
+      opacity: 0;
+      transition: transform .3s ease, opacity .3s ease;
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+    .modal-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease;
+    }
+    .modal-backdrop.open { opacity: 1; pointer-events: auto; }
+    .modal-panel {
+      transform: translateY(30px) scale(.98);
+      transition: transform .25s ease;
+    }
+    .modal-backdrop.open .modal-panel { transform: translateY(0) scale(1); }
+
+    .page-section { display: none; }
+    .page-section.active { display: block; animation: fadeUp .3s ease; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 767px) {
+      .calendar-cell {
+        min-height: 53px;
+        border-radius: 13px;
+      }
+      .calendar-cell .day-label { font-size: .78rem; }
+      .symptom-dot { bottom: 5px; width: 5px; height: 5px; box-shadow: 8px 0 0 currentColor, -8px 0 0 currentColor; }
+    }
+
+    @media print {
+      aside, header button, nav, #toast, .no-print { display: none !important; }
+      body { background: white; }
+      main { padding: 0 !important; }
+      .glass { border: 1px solid #ddd; box-shadow: none !important; }
+      .page-section { display: block !important; break-inside: avoid; }
+    }
+  </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:"Noto Sans Thai", "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.inset-x-3{left:0.75rem;right:0.75rem}.-bottom-0\.5{bottom:-0.125rem}.-right-16{right:-4rem}.-right-5{right:-1.25rem}.-top-20{top:-5rem}.-top-8{top:-2rem}.bottom-24{bottom:6rem}.bottom-3{bottom:0.75rem}.left-1\/2{left:50%}.right-4{right:1rem}.top-0{top:0px}.top-1\/2{top:50%}.top-5{top:1.25rem}.z-10{z-index:10}.z-30{z-index:30}.z-50{z-index:50}.z-\[60\]{z-index:60}.z-\[70\]{z-index:70}.mx-auto{margin-left:auto;margin-right:auto}.mb-2{margin-bottom:0.5rem}.mt-1{margin-top:0.25rem}.mt-2{margin-top:0.5rem}.mt-3{margin-top:0.75rem}.mt-4{margin-top:1rem}.mt-5{margin-top:1.25rem}.mt-6{margin-top:1.5rem}.mt-7{margin-top:1.75rem}.mt-auto{margin-top:auto}.ml-auto{margin-left:auto}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-1{height:0.25rem}.h-10{height:2.5rem}.h-11{height:2.75rem}.h-12{height:3rem}.h-14{height:3.5rem}.h-2\.5{height:0.625rem}.h-28{height:7rem}.h-3{height:0.75rem}.h-64{height:16rem}.h-9{height:2.25rem}.h-\[calc\(100vh-2\.5rem\)\]{height:calc(100vh - 2.5rem)}.max-h-\[92vh\]{max-height:92vh}.min-h-\[360px\]{min-height:360px}.min-h-screen{min-height:100vh}.min-h-\[70px\]{min-height:70px}.w-1{width:0.25rem}.w-10{width:2.5rem}.w-11{width:2.75rem}.w-12{width:3rem}.w-14{width:3.5rem}.w-2\.5{width:0.625rem}.w-28{width:7rem}.w-3{width:0.75rem}.w-64{width:16rem}.w-9{width:2.25rem}.w-full{width:100%}.min-w-0{min-width:0px}.min-w-36{min-width:9rem}.max-w-2xl{max-width:42rem}.max-w-7xl{max-width:80rem}.max-w-sm{max-width:24rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.scale-0{--tw-scale-x:0;--tw-scale-y:0;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.resize-none{resize:none}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.grid-cols-7{grid-template-columns:repeat(7, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-col-reverse{flex-direction:column-reverse}.flex-wrap{flex-wrap:wrap}.place-items-center{place-items:center}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.justify-around{justify-content:space-around}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-5{gap:1.25rem}.gap-7{gap:1.75rem}.gap-x-4{column-gap:1rem}.gap-y-2{row-gap:0.5rem}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.space-y-7 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.75rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-\[24px\]{border-radius:24px}.rounded-\[26px\]{border-radius:26px}.rounded-\[28px\]{border-radius:28px}.rounded-\[30px\]{border-radius:30px}.rounded-\[32px\]{border-radius:32px}.rounded-full{border-radius:9999px}.rounded-xl{border-radius:0.75rem}.rounded-t-\[30px\]{border-top-left-radius:30px;border-top-right-radius:30px}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-dashed{border-style:dashed}.border-amber-100{--tw-border-opacity:1;border-color:rgb(254 243 199 / var(--tw-border-opacity, 1))}.border-coral-100{--tw-border-opacity:1;border-color:rgb(255 232 235 / var(--tw-border-opacity, 1))}.border-coral-200{--tw-border-opacity:1;border-color:rgb(255 207 213 / var(--tw-border-opacity, 1))}.border-emerald-100{--tw-border-opacity:1;border-color:rgb(209 250 229 / var(--tw-border-opacity, 1))}.border-purple-100{--tw-border-opacity:1;border-color:rgb(243 232 255 / var(--tw-border-opacity, 1))}.border-red-100{--tw-border-opacity:1;border-color:rgb(254 226 226 / var(--tw-border-opacity, 1))}.border-red-200{--tw-border-opacity:1;border-color:rgb(254 202 202 / var(--tw-border-opacity, 1))}.border-slate-100{--tw-border-opacity:1;border-color:rgb(241 245 249 / var(--tw-border-opacity, 1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240 / var(--tw-border-opacity, 1))}.bg-\[\#fffafa\]{--tw-bg-opacity:1;background-color:rgb(255 250 250 / var(--tw-bg-opacity, 1))}.bg-\[\#fffafa\]\/95{background-color:rgb(255 250 250 / 0.95)}.bg-amber-50{--tw-bg-opacity:1;background-color:rgb(255 251 235 / var(--tw-bg-opacity, 1))}.bg-coral-100{--tw-bg-opacity:1;background-color:rgb(255 232 235 / var(--tw-bg-opacity, 1))}.bg-coral-100\/60{background-color:rgb(255 232 235 / 0.6)}.bg-coral-50{--tw-bg-opacity:1;background-color:rgb(255 245 246 / var(--tw-bg-opacity, 1))}.bg-coral-50\/50{background-color:rgb(255 245 246 / 0.5)}.bg-coral-500{--tw-bg-opacity:1;background-color:rgb(246 79 103 / var(--tw-bg-opacity, 1))}.bg-emerald-100{--tw-bg-opacity:1;background-color:rgb(209 250 229 / var(--tw-bg-opacity, 1))}.bg-emerald-300{--tw-bg-opacity:1;background-color:rgb(110 231 183 / var(--tw-bg-opacity, 1))}.bg-emerald-400{--tw-bg-opacity:1;background-color:rgb(52 211 153 / var(--tw-bg-opacity, 1))}.bg-lilac{--tw-bg-opacity:1;background-color:rgb(142 117 198 / var(--tw-bg-opacity, 1))}.bg-plum{--tw-bg-opacity:1;background-color:rgb(75 36 74 / var(--tw-bg-opacity, 1))}.bg-plum\/35{background-color:rgb(75 36 74 / 0.35)}.bg-red-50{--tw-bg-opacity:1;background-color:rgb(254 242 242 / var(--tw-bg-opacity, 1))}.bg-red-600{--tw-bg-opacity:1;background-color:rgb(220 38 38 / var(--tw-bg-opacity, 1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-white\/10{background-color:rgb(255 255 255 / 0.1)}.bg-white\/70{background-color:rgb(255 255 255 / 0.7)}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245 / var(--tw-bg-opacity, 1))}.bg-white\/65{background-color:rgb(255 255 255 / 0.65)}.bg-white\/75{background-color:rgb(255 255 255 / 0.75)}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.from-coral-400{--tw-gradient-from:#ff7789 var(--tw-gradient-from-position);--tw-gradient-to:rgb(255 119 137 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-coral-50{--tw-gradient-from:#fff5f6 var(--tw-gradient-from-position);--tw-gradient-to:rgb(255 245 246 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-emerald-50{--tw-gradient-from:#ecfdf5 var(--tw-gradient-from-position);--tw-gradient-to:rgb(236 253 245 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-plum{--tw-gradient-from:#4b244a var(--tw-gradient-from-position);--tw-gradient-to:rgb(75 36 74 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-purple-50{--tw-gradient-from:#faf5ff var(--tw-gradient-from-position);--tw-gradient-to:rgb(250 245 255 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.to-\[\#70466f\]{--tw-gradient-to:#70466f var(--tw-gradient-to-position)}.to-coral-600{--tw-gradient-to:#dd2e4c var(--tw-gradient-to-position)}.to-white{--tw-gradient-to:#fff var(--tw-gradient-to-position)}.p-3{padding:0.75rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}.p-2{padding:0.5rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-7{padding-left:1.75rem;padding-right:1.75rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-5{padding-top:1.25rem;padding-bottom:1.25rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.pb-28{padding-bottom:7rem}.pr-14{padding-right:3.5rem}.pt-5{padding-top:1.25rem}.pt-6{padding-top:1.5rem}.text-left{text-align:left}.text-center{text-align:center}.font-sans{font-family:"Noto Sans Thai", "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif}.text-2xl{font-size:1.5rem;line-height:2rem}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-6xl{font-size:3.75rem;line-height:1}.text-\[11px\]{font-size:11px}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.text-\[10px\]{font-size:10px}.text-base{font-size:1rem;line-height:1.5rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-normal{font-weight:400}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.leading-tight{line-height:1.25}.tracking-\[\.18em\]{letter-spacing:.18em}.tracking-tight{letter-spacing:-0.025em}.tracking-tighter{letter-spacing:-0.05em}.text-amber-800\/75{color:rgb(146 64 14 / 0.75)}.text-amber-900{--tw-text-opacity:1;color:rgb(120 53 15 / var(--tw-text-opacity, 1))}.text-coral-600{--tw-text-opacity:1;color:rgb(221 46 76 / var(--tw-text-opacity, 1))}.text-coral-700{--tw-text-opacity:1;color:rgb(186 32 61 / var(--tw-text-opacity, 1))}.text-plum{--tw-text-opacity:1;color:rgb(75 36 74 / var(--tw-text-opacity, 1))}.text-red-600{--tw-text-opacity:1;color:rgb(220 38 38 / var(--tw-text-opacity, 1))}.text-red-700{--tw-text-opacity:1;color:rgb(185 28 28 / var(--tw-text-opacity, 1))}.text-red-700\/70{color:rgb(185 28 28 / 0.7)}.text-red-800{--tw-text-opacity:1;color:rgb(153 27 27 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.text-slate-600{--tw-text-opacity:1;color:rgb(71 85 105 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-white\/70{color:rgb(255 255 255 / 0.7)}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87 / var(--tw-text-opacity, 1))}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.accent-coral-500{accent-color:#f64f67}.opacity-0{opacity:0}.opacity-35{opacity:0.35}.opacity-65{opacity:0.65}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-glow{--tw-shadow:0 12px 35px rgba(246, 79, 103, .22);--tw-shadow-colored:0 12px 35px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-soft{--tw-shadow:0 18px 50px rgba(87, 42, 67, .09);--tw-shadow-colored:0 18px 50px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.ring-2{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)}.ring-coral-400{--tw-ring-opacity:1;--tw-ring-color:rgb(255 119 137 / var(--tw-ring-opacity, 1))}.ring-offset-2{--tw-ring-offset-width:2px}.blur-2xl{--tw-blur:blur(40px);filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur{--tw-backdrop-blur:blur(8px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-sm{--tw-backdrop-blur:blur(4px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.hover\:-translate-y-1:hover{--tw-translate-y:-0.25rem;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:border-coral-200:hover{--tw-border-opacity:1;border-color:rgb(255 207 213 / var(--tw-border-opacity, 1))}.hover\:bg-coral-50:hover{--tw-bg-opacity:1;background-color:rgb(255 245 246 / var(--tw-bg-opacity, 1))}.hover\:bg-coral-600:hover{--tw-bg-opacity:1;background-color:rgb(221 46 76 / var(--tw-bg-opacity, 1))}.hover\:text-coral-700:hover{--tw-text-opacity:1;color:rgb(186 32 61 / var(--tw-text-opacity, 1))}@media (min-width: 640px){.sm\:ml-auto{margin-left:auto}.sm\:inline{display:inline}.sm\:w-auto{width:auto}.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.sm\:grid-cols-6{grid-template-columns:repeat(6, minmax(0, 1fr))}.sm\:flex-row{flex-direction:row}.sm\:items-center{align-items:center}.sm\:gap-2{gap:0.5rem}.sm\:rounded-\[30px\]{border-radius:30px}.sm\:p-6{padding:1.5rem}.sm\:p-7{padding:1.75rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:px-7{padding-left:1.75rem;padding-right:1.75rem}.sm\:text-3xl{font-size:1.875rem;line-height:2.25rem}}@media (min-width: 768px){.md\:bottom-8{bottom:2rem}.md\:flex{display:flex}.md\:hidden{display:none}.md\:w-64{width:16rem}.md\:pb-10{padding-bottom:2.5rem}.md\:pt-8{padding-top:2rem}}@media (min-width: 1024px){.lg\:col-span-2{grid-column:span 2 / span 2}.lg\:mt-7{margin-top:1.75rem}.lg\:w-72{width:18rem}.lg\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.lg\:grid-cols-\[\.8fr_1\.2fr\]{grid-template-columns:.8fr 1.2fr}.lg\:grid-cols-\[auto_1fr\]{grid-template-columns:auto 1fr}.lg\:gap-10{gap:2.5rem}.lg\:gap-7{gap:1.75rem}.lg\:p-8{padding:2rem}.lg\:px-10{padding-left:2.5rem;padding-right:2.5rem}}@media (min-width: 1280px){.xl\:grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.xl\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.xl\:grid-cols-\[1\.15fr_\.85fr\]{grid-template-columns:1.15fr .85fr}.xl\:grid-cols-\[1\.4fr_\.6fr\]{grid-template-columns:1.4fr .6fr}.xl\:grid-cols-\[1fr_\.75fr\]{grid-template-columns:1fr .75fr}}</style></head>
+<body class="font-sans antialiased">
+  <div class="min-h-screen md:flex">
+    <aside class="hidden md:flex md:w-64 lg:w-72 shrink-0 p-5">
+      <div class="glass shadow-soft rounded-[30px] w-full flex flex-col p-5 sticky top-5 h-[calc(100vh-2.5rem)]">
+        <div class="flex items-center gap-3 px-2 py-3">
+          <div class="h-11 w-11 rounded-2xl bg-gradient-to-br from-coral-400 to-coral-600 grid place-items-center text-white shadow-glow text-xl">☾</div>
+          <div>
+            <p class="font-bold text-xl tracking-tight text-plum">Luna Cycle</p>
+            <p class="text-xs text-slate-400">เข้าใจร่างกายของคุณ</p>
+          </div>
+        </div>
+
+        <nav class="mt-7 space-y-2" aria-label="เมนูหลัก">
+          <button data-page="dashboard" class="nav-item active w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-500 font-medium">
+            <span class="text-lg">◉</span><span>ภาพรวม</span>
+          </button>
+          <button data-page="calendar" class="nav-item w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-500 font-medium">
+            <span class="text-lg">▦</span><span>ปฏิทิน</span>
+          </button>
+          <button data-page="insights" class="nav-item w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-500 font-medium">
+            <span class="text-lg">⌁</span><span>สถิติสุขภาพ</span>
+          </button>
+          <button data-page="settings" class="nav-item w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-left text-slate-500 font-medium">
+            <span class="text-lg">⚙</span><span>ตั้งค่าและข้อมูล</span>
+          </button>
+        </nav>
+
+        <div class="mt-auto rounded-3xl bg-gradient-to-br from-plum to-[#70466f] p-5 text-white overflow-hidden relative">
+          <div class="absolute -right-5 -top-8 h-28 w-28 rounded-full bg-white/10"></div>
+          <p class="text-sm font-semibold relative">ข้อมูลของคุณอยู่บนเครื่องนี้</p>
+          <p class="text-xs text-white/70 mt-2 leading-relaxed relative">Luna Cycle บันทึกข้อมูลด้วย Local Storage และไม่ส่งข้อมูลไปยังเซิร์ฟเวอร์</p>
+        </div>
+      </div>
+    </aside>
+
+    <div class="flex-1 min-w-0">
+      <header class="px-4 sm:px-6 lg:px-10 pt-5 md:pt-8">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+          <div>
+            <p id="greeting" class="text-sm text-slate-400 font-medium">อรุณสวัสดิ์</p>
+            <h1 id="pageTitle" class="text-2xl sm:text-3xl font-bold tracking-tight text-plum">ภาพรวมรอบเดือน</h1>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="quickLogBtn" class="no-print inline-flex items-center gap-2 rounded-2xl bg-coral-500 hover:bg-coral-600 text-white px-4 py-3 font-semibold shadow-glow transition">
+              <span class="text-lg leading-none">＋</span><span class="hidden sm:inline">บันทึกวันนี้</span>
+            </button>
+            <button id="profileBtn" aria-label="เปิดการตั้งค่าโปรไฟล์" class="no-print h-12 w-12 rounded-2xl glass shadow-soft grid place-items-center text-lg">🌷</button>
+          </div>
+        </div>
+      </header>
+
+      <main class="px-4 sm:px-6 lg:px-10 pt-6 pb-28 md:pb-10">
+        <div class="max-w-7xl mx-auto">
+          <section id="dashboardPage" class="page-section active" aria-labelledby="pageTitle">
+            <div class="grid xl:grid-cols-[1.15fr_.85fr] gap-5 lg:gap-7">
+              <article class="glass shadow-soft rounded-[32px] p-5 sm:p-7 lg:p-8 overflow-hidden relative">
+                <div class="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-coral-100/60 blur-2xl"></div>
+                <div class="relative grid lg:grid-cols-[auto_1fr] items-center gap-7 lg:gap-10">
+                  <div class="flex justify-center">
+                    <div id="cycleRing" class="cycle-ring" style="--progress: 128.57142857142858deg;">
+                      <div class="cycle-ring-content text-center">
+                        <p class="text-xs uppercase tracking-[.18em] text-slate-400 font-semibold">วันที่ของรอบ</p>
+                        <p id="cycleDay" class="text-6xl font-bold tracking-tighter text-plum mt-1">10</p>
+                        <p id="cyclePhase" class="text-sm font-semibold text-coral-600 mt-1">ช่วงเจริญพันธุ์</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <span id="statusPill" class="inline-flex rounded-full bg-coral-50 text-coral-700 px-3 py-1.5 text-xs font-semibold">ช่วงเจริญพันธุ์โดยประมาณ</span>
+                    <h2 id="heroTitle" class="mt-4 text-2xl sm:text-3xl font-bold text-plum leading-tight">พลังงานและการสื่อสารอาจดีขึ้น</h2>
+                    <p id="heroDescription" class="mt-3 text-slate-500 leading-relaxed">ระดับฮอร์โมนที่เปลี่ยนแปลงอาจสัมพันธ์กับพลังงานและตกขาวที่เพิ่มขึ้น จดบันทึกเพื่อรู้จักรูปแบบของตนเอง</p>
+                    <div class="grid grid-cols-2 gap-3 mt-6">
+                      <div class="rounded-2xl bg-white/70 border border-coral-100 p-4">
+                        <p class="text-xs text-slate-400">ประจำเดือนครั้งถัดไป</p>
+                        <p id="nextPeriodText" class="font-bold text-plum mt-1">12 สิงหาคม</p>
+                      </div>
+                      <div class="rounded-2xl bg-white/70 border border-emerald-100 p-4">
+                        <p class="text-xs text-slate-400">ช่วงไข่ตกโดยประมาณ</p>
+                        <p id="ovulationText" class="font-bold text-plum mt-1">28 กรกฎาคม</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+              <article class="glass shadow-soft rounded-[32px] p-5 sm:p-7">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <p class="text-xs text-slate-400 font-medium">วันนี้</p>
+                    <h2 id="todayHeading" class="text-xl font-bold text-plum mt-1">24 กรกฎาคม 2569</h2>
+                  </div>
+                  <button id="markPeriodBtn" class="no-print rounded-2xl border border-coral-200 text-coral-700 hover:bg-coral-50 px-3 py-2 text-sm font-semibold transition">🩸 เริ่มประจำเดือน</button>
+                </div>
+                <div id="todaySummary" class="mt-6"><div class="rounded-3xl border border-dashed border-coral-200 bg-coral-50/50 p-6 text-center">
+              <div class="text-3xl">🌿</div>
+              <p class="font-semibold text-plum mt-3">วันนี้ยังไม่มีบันทึก</p>
+              <p class="text-sm text-slate-400 mt-1">อารมณ์ อาการ และความรู้สึกของคุณมีความหมาย</p>
+              <button data-open-log="" class="mt-4 rounded-xl bg-white text-coral-700 px-4 py-2.5 text-sm font-semibold shadow-sm">เพิ่มบันทึก</button>
+            </div></div>
+              </article>
+            </div>
+
+            <div class="grid lg:grid-cols-3 gap-5 lg:gap-7 mt-5 lg:mt-7">
+              <article class="glass shadow-soft rounded-[28px] p-5 sm:p-6 lg:col-span-2">
+                <div class="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 class="text-lg font-bold text-plum">ปฏิทิน 14 วัน</h2>
+                    <p class="text-sm text-slate-400 mt-1">แตะวันที่เพื่อบันทึกหรือดูรายละเอียด</p>
+                  </div>
+                  <button data-page-link="calendar" class="text-sm font-semibold text-coral-600 hover:text-coral-700">ดูทั้งเดือน →</button>
+                </div>
+                <div id="miniCalendar" class="grid grid-cols-7 gap-2 mt-5"><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 bg-white/75 text-slate-600">
+            <span class="block text-[10px] opacity-65">อ.</span>
+            <span class="block text-base font-bold mt-1">21</span>
+            
+          </button><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 bg-white/75 text-slate-600">
+            <span class="block text-[10px] opacity-65">พ.</span>
+            <span class="block text-base font-bold mt-1">22</span>
+            
+          </button><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 bg-white/75 text-slate-600">
+            <span class="block text-[10px] opacity-65">พฤ.</span>
+            <span class="block text-base font-bold mt-1">23</span>
+            
+          </button><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 ring-2 ring-coral-400 ring-offset-2 bg-emerald-50 text-emerald-700">
+            <span class="block text-[10px] opacity-65">ศ.</span>
+            <span class="block text-base font-bold mt-1">24</span>
+            
+          </button><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 bg-emerald-50 text-emerald-700">
+            <span class="block text-[10px] opacity-65">ส.</span>
+            <span class="block text-base font-bold mt-1">25</span>
+            
+          </button><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 bg-emerald-50 text-emerald-700">
+            <span class="block text-[10px] opacity-65">อา.</span>
+            <span class="block text-base font-bold mt-1">26</span>
+            
+          </button><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 bg-emerald-50 text-emerald-700">
+            <span class="block text-[10px] opacity-65">จ.</span>
+            <span class="block text-base font-bold mt-1">27</span>
+            
+          </button><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 bg-emerald-400 text-white">
+            <span class="block text-[10px] opacity-65">อ.</span>
+            <span class="block text-base font-bold mt-1">28</span>
+            
+          </button><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 bg-emerald-50 text-emerald-700">
+            <span class="block text-[10px] opacity-65">พ.</span>
+            <span class="block text-base font-bold mt-1">29</span>
+            
+          </button><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 bg-white/75 text-slate-600">
+            <span class="block text-[10px] opacity-65">พฤ.</span>
+            <span class="block text-base font-bold mt-1">30</span>
+            
+          </button><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 bg-white/75 text-slate-600">
+            <span class="block text-[10px] opacity-65">ศ.</span>
+            <span class="block text-base font-bold mt-1">31</span>
+            
+          </button><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 bg-white/75 text-slate-600">
+            <span class="block text-[10px] opacity-65">ส.</span>
+            <span class="block text-base font-bold mt-1">1</span>
+            
+          </button><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 bg-white/75 text-slate-600">
+            <span class="block text-[10px] opacity-65">อา.</span>
+            <span class="block text-base font-bold mt-1">2</span>
+            
+          </button><button class="relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1 bg-white/75 text-slate-600">
+            <span class="block text-[10px] opacity-65">จ.</span>
+            <span class="block text-base font-bold mt-1">3</span>
+            
+          </button></div>
+                <div class="flex flex-wrap gap-x-4 gap-y-2 mt-5 text-xs text-slate-500">
+                  <span class="flex items-center gap-2"><i class="h-2.5 w-2.5 rounded-full bg-coral-500"></i>ประจำเดือน</span>
+                  <span class="flex items-center gap-2"><i class="h-2.5 w-2.5 rounded-full bg-emerald-300"></i>ช่วงเจริญพันธุ์</span>
+                  <span class="flex items-center gap-2"><i class="h-2.5 w-2.5 rounded-full bg-lilac"></i>มีบันทึก</span>
+                </div>
+              </article>
+
+              <article class="glass shadow-soft rounded-[28px] p-5 sm:p-6">
+                <h2 class="text-lg font-bold text-plum">ข้อมูลเชิงลึก</h2>
+                <p class="text-sm text-slate-400 mt-1">จากข้อมูลล่าสุดของคุณ</p>
+                <div class="space-y-3 mt-5">
+                  <div class="rounded-2xl bg-gradient-to-r from-coral-50 to-white border border-coral-100 p-4 flex items-start gap-3">
+                    <span class="h-9 w-9 rounded-xl bg-white grid place-items-center shrink-0">◷</span>
+                    <div>
+                      <p class="text-xs text-slate-400">รอบเฉลี่ย</p>
+                      <p id="avgCycleText" class="font-bold text-plum">28 วัน</p>
+                    </div>
+                  </div>
+                  <div class="rounded-2xl bg-gradient-to-r from-purple-50 to-white border border-purple-100 p-4 flex items-start gap-3">
+                    <span class="h-9 w-9 rounded-xl bg-white grid place-items-center shrink-0">✦</span>
+                    <div>
+                      <p class="text-xs text-slate-400">อาการที่พบบ่อย</p>
+                      <p id="commonSymptomText" class="font-bold text-plum">ยังไม่มีข้อมูล</p>
+                    </div>
+                  </div>
+                  <div class="rounded-2xl bg-gradient-to-r from-emerald-50 to-white border border-emerald-100 p-4 flex items-start gap-3">
+                    <span class="h-9 w-9 rounded-xl bg-white grid place-items-center shrink-0">✓</span>
+                    <div>
+                      <p class="text-xs text-slate-400">บันทึกเดือนนี้</p>
+                      <p id="monthLogCountText" class="font-bold text-plum">0 วัน</p>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <div class="mt-5 lg:mt-7 rounded-[26px] bg-amber-50 border border-amber-100 p-5 flex items-start gap-4">
+              <span class="text-xl">ℹ️</span>
+              <div>
+                <p class="font-semibold text-amber-900">การคาดการณ์ไม่ใช่การวินิจฉัย</p>
+                <p class="text-sm text-amber-800/75 leading-relaxed mt-1">วันที่ประจำเดือนและไข่ตกเป็นค่าประมาณจากข้อมูลที่บันทึก ไม่ควรใช้เป็นวิธีคุมกำเนิด หากประจำเดือนผิดปกติ ปวดรุนแรง หรือสงสัยตั้งครรภ์ ควรปรึกษาแพทย์</p>
+              </div>
+            </div>
+          </section>
+
+          <section id="calendarPage" class="page-section">
+            <article class="glass shadow-soft rounded-[32px] p-4 sm:p-7">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-xl font-bold text-plum">ปฏิทินรอบเดือน</h2>
+                  <p class="text-sm text-slate-400 mt-1">ดูวันที่คาดการณ์และบันทึกสุขภาพรายวัน</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="prevMonthBtn" aria-label="เดือนก่อนหน้า" class="h-11 w-11 rounded-2xl bg-white border border-slate-100 hover:bg-coral-50 transition">‹</button>
+                  <button id="monthLabel" class="min-w-36 h-11 rounded-2xl bg-white border border-slate-100 px-4 font-semibold text-plum">กรกฎาคม 2569</button>
+                  <button id="nextMonthBtn" aria-label="เดือนถัดไป" class="h-11 w-11 rounded-2xl bg-white border border-slate-100 hover:bg-coral-50 transition">›</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-7 mt-7 mb-2 text-center text-xs font-semibold text-slate-400">
+                <span>อา.</span><span>จ.</span><span>อ.</span><span>พ.</span><span>พฤ.</span><span>ศ.</span><span>ส.</span>
+              </div>
+              <div id="fullCalendar" class="grid grid-cols-7 gap-1.5 sm:gap-2"><button class="calendar-cell p-2 text-left bg-white/65 opacity-35 day-fertile" data-date="2026-06-28">
+            <span class="day-label font-semibold">28</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 opacity-35 day-fertile" data-date="2026-06-29">
+            <span class="day-label font-semibold">29</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 opacity-35 day-ovulation" data-date="2026-06-30">
+            <span class="day-label font-semibold">30</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 day-fertile" data-date="2026-07-01">
+            <span class="day-label font-semibold">1</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-02">
+            <span class="day-label font-semibold">2</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-03">
+            <span class="day-label font-semibold">3</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-04">
+            <span class="day-label font-semibold">4</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-05">
+            <span class="day-label font-semibold">5</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-06">
+            <span class="day-label font-semibold">6</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-07">
+            <span class="day-label font-semibold">7</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-08">
+            <span class="day-label font-semibold">8</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-09">
+            <span class="day-label font-semibold">9</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-10">
+            <span class="day-label font-semibold">10</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-11">
+            <span class="day-label font-semibold">11</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-12">
+            <span class="day-label font-semibold">12</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-13">
+            <span class="day-label font-semibold">13</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-14">
+            <span class="day-label font-semibold">14</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 day-predicted" data-date="2026-07-15">
+            <span class="day-label font-semibold">15</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 day-predicted" data-date="2026-07-16">
+            <span class="day-label font-semibold">16</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 day-predicted" data-date="2026-07-17">
+            <span class="day-label font-semibold">17</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 day-predicted" data-date="2026-07-18">
+            <span class="day-label font-semibold">18</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 day-predicted" data-date="2026-07-19">
+            <span class="day-label font-semibold">19</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-20">
+            <span class="day-label font-semibold">20</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-21">
+            <span class="day-label font-semibold">21</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-22">
+            <span class="day-label font-semibold">22</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 day-fertile" data-date="2026-07-23">
+            <span class="day-label font-semibold">23</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 today selected day-fertile" data-date="2026-07-24">
+            <span class="day-label font-semibold">24</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 day-fertile" data-date="2026-07-25">
+            <span class="day-label font-semibold">25</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 day-fertile" data-date="2026-07-26">
+            <span class="day-label font-semibold">26</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 day-fertile" data-date="2026-07-27">
+            <span class="day-label font-semibold">27</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 day-ovulation" data-date="2026-07-28">
+            <span class="day-label font-semibold">28</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 day-fertile" data-date="2026-07-29">
+            <span class="day-label font-semibold">29</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-30">
+            <span class="day-label font-semibold">30</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65" data-date="2026-07-31">
+            <span class="day-label font-semibold">31</span>
+            
+            
+          </button><button class="calendar-cell p-2 text-left bg-white/65 opacity-35" data-date="2026-08-01">
+            <span class="day-label font-semibold">1</span>
+            
+            
+          </button></div>
+
+              <div class="flex flex-wrap gap-x-4 gap-y-2 mt-6 text-xs text-slate-500 border-t border-slate-100 pt-5">
+                <span class="flex items-center gap-2"><i class="h-3 w-3 rounded-full bg-coral-500"></i>บันทึกประจำเดือน</span>
+                <span class="flex items-center gap-2"><i class="h-3 w-3 rounded-full bg-coral-100 border border-coral-200"></i>คาดการณ์ประจำเดือน</span>
+                <span class="flex items-center gap-2"><i class="h-3 w-3 rounded-full bg-emerald-100"></i>ช่วงเจริญพันธุ์</span>
+                <span class="flex items-center gap-2"><i class="h-3 w-3 rounded-full bg-emerald-400"></i>วันไข่ตกโดยประมาณ</span>
+              </div>
+            </article>
+
+            <div class="grid lg:grid-cols-[.8fr_1.2fr] gap-5 mt-5">
+              <article class="glass shadow-soft rounded-[28px] p-5">
+                <p class="text-xs text-slate-400">วันที่เลือก</p>
+                <h3 id="selectedDateHeading" class="text-xl font-bold text-plum mt-1">24 กรกฎาคม 2569</h3>
+                <div id="selectedDateSummary" class="mt-5"><div class="rounded-2xl bg-white/70 border border-slate-100 p-4">
+              <p class="text-sm font-semibold text-plum">ช่วงเจริญพันธุ์</p>
+              <p class="text-sm text-slate-400 mt-1">ยังไม่มีบันทึกสำหรับวันนี้</p>
+            </div></div>
+                <button id="editSelectedDateBtn" class="no-print w-full mt-5 rounded-2xl bg-coral-500 hover:bg-coral-600 text-white py-3 font-semibold shadow-glow transition">บันทึกข้อมูลวันนี้</button>
+              </article>
+              <article class="glass shadow-soft rounded-[28px] p-5">
+                <h3 class="font-bold text-plum">คำแนะนำตามช่วงของรอบเดือน</h3>
+                <div id="phaseAdvice" class="mt-4 grid sm:grid-cols-3 gap-3">
+          <div class="rounded-2xl bg-white/70 border border-slate-100 p-4">
+            <span class="text-xl">🌿</span>
+            <p class="font-semibold text-plum mt-2">สังเกตร่างกาย</p>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">บันทึกตกขาว อารมณ์ และพลังงาน</p>
+          </div>
+        
+          <div class="rounded-2xl bg-white/70 border border-slate-100 p-4">
+            <span class="text-xl">🏃</span>
+            <p class="font-semibold text-plum mt-2">เคลื่อนไหว</p>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">เลือกกิจกรรมที่ทำให้รู้สึกกระฉับกระเฉง</p>
+          </div>
+        
+          <div class="rounded-2xl bg-white/70 border border-slate-100 p-4">
+            <span class="text-xl">🛡️</span>
+            <p class="font-semibold text-plum mt-2">วางแผนคุมกำเนิด</p>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">อย่าใช้วันที่คาดการณ์แทนวิธีคุมกำเนิด</p>
+          </div>
+        </div>
+              </article>
+            </div>
+          </section>
+
+          <section id="insightsPage" class="page-section">
+            <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <article class="glass shadow-soft rounded-[24px] p-5">
+                <p class="text-sm text-slate-400">ความยาวรอบเฉลี่ย</p>
+                <p id="insightAvgCycle" class="text-3xl font-bold text-plum mt-2">28 <span class="text-sm font-medium text-slate-400">วัน</span></p>
+              </article>
+              <article class="glass shadow-soft rounded-[24px] p-5">
+                <p class="text-sm text-slate-400">ระยะประจำเดือน</p>
+                <p id="insightPeriodLength" class="text-3xl font-bold text-plum mt-2">5 <span class="text-sm font-medium text-slate-400">วัน</span></p>
+              </article>
+              <article class="glass shadow-soft rounded-[24px] p-5">
+                <p class="text-sm text-slate-400">ความสม่ำเสมอ</p>
+                <p id="regularityText" class="text-3xl font-bold text-plum mt-2">รอข้อมูล</p>
+              </article>
+              <article class="glass shadow-soft rounded-[24px] p-5">
+                <p class="text-sm text-slate-400">บันทึกทั้งหมด</p>
+                <p id="totalLogsText" class="text-3xl font-bold text-plum mt-2">0 <span class="text-sm font-medium text-slate-400">วัน</span></p>
+              </article>
+            </div>
+
+            <div class="grid xl:grid-cols-[1.4fr_.6fr] gap-5 mt-5">
+              <article class="glass shadow-soft rounded-[28px] p-5 sm:p-7 min-h-[360px]">
+                <div>
+                  <h2 class="text-lg font-bold text-plum">แนวโน้มความยาวรอบเดือน</h2>
+                  <p class="text-sm text-slate-400 mt-1">คำนวณจากวันเริ่มประจำเดือนที่บันทึกไว้</p>
+                </div>
+                <div class="h-64 mt-5"><canvas id="cycleChart"></canvas></div>
+              </article>
+              <article class="glass shadow-soft rounded-[28px] p-5 sm:p-7 min-h-[360px]">
+                <h2 class="text-lg font-bold text-plum">อาการที่บันทึก</h2>
+                <p class="text-sm text-slate-400 mt-1">สัดส่วนอาการที่พบมากที่สุด</p>
+                <div class="h-64 mt-5"><canvas id="symptomChart"></canvas></div>
+              </article>
+            </div>
+
+            <article class="glass shadow-soft rounded-[28px] p-5 sm:p-7 mt-5">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-lg font-bold text-plum">ประวัติรอบเดือน</h2>
+                  <p class="text-sm text-slate-400 mt-1">รายการวันเริ่มประจำเดือนล่าสุด</p>
+                </div>
+                <button onclick="window.print()" class="no-print rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600">พิมพ์สรุป</button>
+              </div>
+              <div id="historyList" class="mt-5 space-y-3">
+            <div class="rounded-2xl bg-white/70 border border-slate-100 p-4 flex items-center gap-4">
+              <span class="h-11 w-11 rounded-2xl bg-coral-50 text-coral-600 grid place-items-center">🩸</span>
+              <div class="min-w-0">
+                <p class="font-semibold text-plum">15 กรกฎาคม 2569</p>
+                <p class="text-xs text-slate-400 mt-1">จุดเริ่มต้นที่บันทึกไว้</p>
+              </div>
+              <button class="ml-auto text-xs font-semibold text-coral-600 no-print" data-edit-date="2026-07-15">ดูบันทึก</button>
+            </div></div>
+            </article>
+          </section>
+
+          <section id="settingsPage" class="page-section">
+            <div class="grid xl:grid-cols-[1fr_.75fr] gap-5">
+              <article class="glass shadow-soft rounded-[32px] p-5 sm:p-7">
+                <h2 class="text-xl font-bold text-plum">ตั้งค่าการคาดการณ์</h2>
+                <p class="text-sm text-slate-400 mt-1">ปรับข้อมูลพื้นฐานเพื่อเพิ่มความแม่นยำ</p>
+                <form id="settingsForm" class="mt-6 space-y-5">
+                  <div>
+                    <label for="displayName" class="block text-sm font-semibold text-plum mb-2">ชื่อที่แสดง</label>
+                    <input id="displayName" type="text" maxlength="30" placeholder="เช่น Cho" class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-plum">
+                  </div>
+                  <div>
+                    <label for="lastPeriodStart" class="block text-sm font-semibold text-plum mb-2">วันแรกของประจำเดือนครั้งล่าสุด</label>
+                    <input id="lastPeriodStart" type="date" required="" class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-plum">
+                  </div>
+                  <div class="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label for="cycleLength" class="block text-sm font-semibold text-plum mb-2">ความยาวรอบเฉลี่ย</label>
+                      <div class="relative">
+                        <input id="cycleLength" type="number" min="15" max="60" required="" class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 pr-14 text-plum">
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">วัน</span>
+                      </div>
+                    </div>
+                    <div>
+                      <label for="periodLength" class="block text-sm font-semibold text-plum mb-2">ระยะประจำเดือนเฉลี่ย</label>
+                      <div class="relative">
+                        <input id="periodLength" type="number" min="1" max="14" required="" class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 pr-14 text-plum">
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-slate-400">วัน</span>
+                      </div>
+                    </div>
+                  </div>
+                  <button type="submit" class="no-print w-full sm:w-auto rounded-2xl bg-coral-500 hover:bg-coral-600 text-white px-7 py-3 font-semibold shadow-glow transition">บันทึกการตั้งค่า</button>
+                </form>
+              </article>
+
+              <div class="space-y-5">
+                <article class="glass shadow-soft rounded-[28px] p-5 sm:p-6">
+                  <h2 class="text-lg font-bold text-plum">จัดการข้อมูล</h2>
+                  <p class="text-sm text-slate-400 mt-1 leading-relaxed">สำรองข้อมูลเป็นไฟล์ JSON หรือนำข้อมูลกลับมาใช้บนเบราว์เซอร์นี้</p>
+                  <div class="grid sm:grid-cols-2 xl:grid-cols-1 gap-3 mt-5">
+                    <button id="exportBtn" class="no-print rounded-2xl bg-white border border-slate-200 hover:border-coral-200 px-4 py-3 text-sm font-semibold text-plum transition">↓ ส่งออกข้อมูล</button>
+                    <label class="no-print rounded-2xl bg-white border border-slate-200 hover:border-coral-200 px-4 py-3 text-sm font-semibold text-plum text-center cursor-pointer transition">
+                      ↑ นำเข้าข้อมูล
+                      <input id="importInput" type="file" accept=".json,application/json" class="hidden">
+                    </label>
+                  </div>
+                </article>
+
+                <article class="rounded-[28px] bg-red-50 border border-red-100 p-5 sm:p-6">
+                  <h2 class="text-lg font-bold text-red-800">ล้างข้อมูลทั้งหมด</h2>
+                  <p class="text-sm text-red-700/70 mt-1 leading-relaxed">ข้อมูลในอุปกรณ์นี้จะถูกลบและไม่สามารถย้อนกลับได้ หากต้องการเก็บไว้ควรส่งออกข้อมูลก่อน</p>
+                  <button id="clearDataBtn" class="no-print mt-5 rounded-2xl bg-white border border-red-200 px-4 py-3 text-sm font-semibold text-red-700">ล้างข้อมูลบนอุปกรณ์</button>
+                </article>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <nav class="md:hidden fixed inset-x-3 bottom-3 z-30 glass shadow-soft rounded-[24px] px-2 py-2 flex justify-around" aria-label="เมนูมือถือ">
+    <button data-page="dashboard" class="mobile-nav-item active relative flex-1 flex flex-col items-center gap-1 py-2 text-[11px] font-semibold text-slate-400">
+      <span class="text-lg">◉</span><span>ภาพรวม</span><i class="nav-dot absolute -bottom-0.5 h-1 w-1 rounded-full bg-coral-500 opacity-0 scale-0 transition"></i>
+    </button>
+    <button data-page="calendar" class="mobile-nav-item relative flex-1 flex flex-col items-center gap-1 py-2 text-[11px] font-semibold text-slate-400">
+      <span class="text-lg">▦</span><span>ปฏิทิน</span><i class="nav-dot absolute -bottom-0.5 h-1 w-1 rounded-full bg-coral-500 opacity-0 scale-0 transition"></i>
+    </button>
+    <button data-page="insights" class="mobile-nav-item relative flex-1 flex flex-col items-center gap-1 py-2 text-[11px] font-semibold text-slate-400">
+      <span class="text-lg">⌁</span><span>สถิติ</span><i class="nav-dot absolute -bottom-0.5 h-1 w-1 rounded-full bg-coral-500 opacity-0 scale-0 transition"></i>
+    </button>
+    <button data-page="settings" class="mobile-nav-item relative flex-1 flex flex-col items-center gap-1 py-2 text-[11px] font-semibold text-slate-400">
+      <span class="text-lg">⚙</span><span>ตั้งค่า</span><i class="nav-dot absolute -bottom-0.5 h-1 w-1 rounded-full bg-coral-500 opacity-0 scale-0 transition"></i>
+    </button>
+  </nav>
+
+  <div id="logModal" class="modal-backdrop fixed inset-0 z-50 bg-plum/35 backdrop-blur-sm p-3 sm:p-6 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="logModalTitle">
+    <div class="modal-panel bg-[#fffafa] w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-[30px] sm:rounded-[30px] shadow-2xl">
+      <div class="sticky top-0 z-10 bg-[#fffafa]/95 backdrop-blur px-5 sm:px-7 py-5 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-400">บันทึกสุขภาพรายวัน</p>
+          <h2 id="logModalTitle" class="text-xl font-bold text-plum">—</h2>
+        </div>
+        <button id="closeLogModal" aria-label="ปิดหน้าต่าง" class="h-10 w-10 rounded-xl bg-white border border-slate-100 text-slate-500">✕</button>
+      </div>
+
+      <form id="dailyLogForm" class="p-5 sm:p-7 space-y-7">
+        <input type="hidden" id="logDate">
+
+        <fieldset>
+          <legend class="font-bold text-plum">ประจำเดือนวันนี้หรือไม่?</legend>
+          <div class="grid grid-cols-2 gap-3 mt-3">
+            <label class="choice-chip relative">
+              <input type="radio" name="isPeriod" value="yes">
+              <span>🩸 มีประจำเดือน</span>
+            </label>
+            <label class="choice-chip relative">
+              <input type="radio" name="isPeriod" value="no" checked="">
+              <span>○ ไม่มี</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset id="flowFieldset">
+          <legend class="font-bold text-plum">ปริมาณเลือด</legend>
+          <div class="grid grid-cols-3 gap-2 mt-3">
+            <label class="choice-chip relative"><input type="radio" name="flow" value="น้อย"><span>น้อย</span></label>
+            <label class="choice-chip relative"><input type="radio" name="flow" value="ปานกลาง"><span>ปานกลาง</span></label>
+            <label class="choice-chip relative"><input type="radio" name="flow" value="มาก"><span>มาก</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="font-bold text-plum">อารมณ์</legend>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-3">
+            <label class="choice-chip relative"><input type="radio" name="mood" value="สดใส"><span>😊 สดใส</span></label>
+            <label class="choice-chip relative"><input type="radio" name="mood" value="สงบ"><span>😌 สงบ</span></label>
+            <label class="choice-chip relative"><input type="radio" name="mood" value="อ่อนไหว"><span>🥹 อ่อนไหว</span></label>
+            <label class="choice-chip relative"><input type="radio" name="mood" value="หงุดหงิด"><span>😤 หงุดหงิด</span></label>
+            <label class="choice-chip relative"><input type="radio" name="mood" value="เศร้า"><span>😔 เศร้า</span></label>
+            <label class="choice-chip relative"><input type="radio" name="mood" value="กังวล"><span>😟 กังวล</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend class="font-bold text-plum">อาการที่พบ <span class="font-normal text-slate-400 text-sm">(เลือกได้หลายข้อ)</span></legend>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
+            <label class="choice-chip relative"><input type="checkbox" name="symptoms" value="ปวดท้อง"><span>ปวดท้อง</span></label>
+            <label class="choice-chip relative"><input type="checkbox" name="symptoms" value="ปวดศีรษะ"><span>ปวดศีรษะ</span></label>
+            <label class="choice-chip relative"><input type="checkbox" name="symptoms" value="เจ็บคัดเต้านม"><span>เจ็บคัดเต้านม</span></label>
+            <label class="choice-chip relative"><input type="checkbox" name="symptoms" value="ท้องอืด"><span>ท้องอืด</span></label>
+            <label class="choice-chip relative"><input type="checkbox" name="symptoms" value="สิว"><span>สิว</span></label>
+            <label class="choice-chip relative"><input type="checkbox" name="symptoms" value="อ่อนเพลีย"><span>อ่อนเพลีย</span></label>
+            <label class="choice-chip relative"><input type="checkbox" name="symptoms" value="ปวดหลัง"><span>ปวดหลัง</span></label>
+            <label class="choice-chip relative"><input type="checkbox" name="symptoms" value="ตกขาว"><span>ตกขาว</span></label>
+            <label class="choice-chip relative"><input type="checkbox" name="symptoms" value="นอนไม่หลับ"><span>นอนไม่หลับ</span></label>
+          </div>
+        </fieldset>
+
+        <div>
+          <div class="flex items-center justify-between">
+            <label for="painLevel" class="font-bold text-plum">ระดับความปวด</label>
+            <output id="painOutput" for="painLevel" class="rounded-full bg-coral-50 text-coral-700 px-3 py-1 text-sm font-bold">0/10</output>
+          </div>
+          <input id="painLevel" type="range" min="0" max="10" value="0" class="w-full accent-coral-500 mt-4">
+          <div class="flex justify-between text-xs text-slate-400 mt-1"><span>ไม่ปวด</span><span>ปวดมากที่สุด</span></div>
+        </div>
+
+        <div>
+          <label for="note" class="font-bold text-plum">บันทึกเพิ่มเติม</label>
+          <textarea id="note" rows="3" maxlength="500" placeholder="วันนี้รู้สึกอย่างไร มีสิ่งใดอยากจดจำ..." class="mt-3 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-plum resize-none"></textarea>
+        </div>
+
+        <div class="flex flex-col-reverse sm:flex-row gap-3 border-t border-slate-100 pt-5">
+          <button id="deleteLogBtn" type="button" class="hidden rounded-2xl border border-red-200 text-red-600 px-5 py-3 font-semibold">ลบบันทึก</button>
+          <button type="submit" class="sm:ml-auto rounded-2xl bg-coral-500 hover:bg-coral-600 text-white px-7 py-3 font-semibold shadow-glow transition">บันทึกข้อมูล</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="confirmModal" class="modal-backdrop fixed inset-0 z-[60] bg-plum/35 backdrop-blur-sm p-4 flex items-center justify-center" role="dialog" aria-modal="true">
+    <div class="modal-panel bg-white w-full max-w-sm rounded-[28px] p-6 shadow-2xl text-center">
+      <div class="h-14 w-14 rounded-2xl bg-red-50 text-red-600 grid place-items-center text-2xl mx-auto">!</div>
+      <h2 id="confirmTitle" class="text-xl font-bold text-plum mt-4">ยืนยันการลบ</h2>
+      <p id="confirmMessage" class="text-sm text-slate-500 leading-relaxed mt-2">การดำเนินการนี้ไม่สามารถย้อนกลับได้</p>
+      <div class="grid grid-cols-2 gap-3 mt-6">
+        <button id="confirmCancel" class="rounded-2xl border border-slate-200 px-4 py-3 font-semibold text-slate-600">ยกเลิก</button>
+        <button id="confirmAction" class="rounded-2xl bg-red-600 px-4 py-3 font-semibold text-white">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast fixed z-[70] left-1/2 bottom-24 md:bottom-8 bg-plum text-white rounded-2xl px-5 py-3 shadow-2xl text-sm font-medium" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'lunaCycleData_v1';
+      const thaiMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+      const shortThaiDays = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+      const symptomEmoji = {
+        'ปวดท้อง': '🫄', 'ปวดศีรษะ': '🤕', 'เจ็บคัดเต้านม': '🌸', 'ท้องอืด': '🫧',
+        'สิว': '✨', 'อ่อนเพลีย': '🥱', 'ปวดหลัง': '🧘', 'ตกขาว': '💧', 'นอนไม่หลับ': '🌙'
+      };
+
+      let state = loadState();
+      let viewMonth = startOfMonth(new Date());
+      let selectedDate = toISODate(new Date());
+      let cycleChart = null;
+      let symptomChart = null;
+      let confirmCallback = null;
+
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+      function defaultState() {
+        const today = new Date();
+        const lastStart = addDays(today, -9);
+        return {
+          version: 1,
+          profile: {
+            name: '',
+            cycleLength: 28,
+            periodLength: 5,
+            lastPeriodStart: toISODate(lastStart)
+          },
+          periodStarts: [toISODate(lastStart)],
+          logs: {},
+          createdAt: new Date().toISOString()
+        };
+      }
+
+      function loadState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          if (!saved || !saved.profile || !saved.logs) return defaultState();
+          const base = defaultState();
+          return {
+            ...base,
+            ...saved,
+            profile: { ...base.profile, ...saved.profile },
+            periodStarts: Array.isArray(saved.periodStarts) ? saved.periodStarts : base.periodStarts,
+            logs: saved.logs && typeof saved.logs === 'object' ? saved.logs : {}
+          };
+        } catch (error) {
+          return defaultState();
+        }
+      }
+
+      function saveState(message = '') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (message) showToast(message);
+      }
+
+      function parseISODate(dateString) {
+        if (!dateString) return new Date();
+        const [year, month, day] = dateString.split('-').map(Number);
+        return new Date(year, month - 1, day, 12, 0, 0);
+      }
+
+      function toISODate(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      }
+
+      function addDays(date, days) {
+        const result = new Date(date);
+        result.setDate(result.getDate() + days);
+        return result;
+      }
+
+      function differenceInDays(later, earlier) {
+        const start = new Date(earlier.getFullYear(), earlier.getMonth(), earlier.getDate());
+        const end = new Date(later.getFullYear(), later.getMonth(), later.getDate());
+        return Math.round((end - start) / 86400000);
+      }
+
+      function startOfMonth(date) {
+        return new Date(date.getFullYear(), date.getMonth(), 1, 12);
+      }
+
+      function formatThaiDate(date, options = {}) {
+        return new Intl.DateTimeFormat('th-TH', {
+          day: 'numeric',
+          month: options.short ? 'short' : 'long',
+          year: options.year === false ? undefined : 'numeric'
+        }).format(date);
+      }
+
+      function formatMonthYear(date) {
+        return `${thaiMonths[date.getMonth()]} ${date.getFullYear() + 543}`;
+      }
+
+      function escapeHTML(value = '') {
+        return String(value)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#039;');
+      }
+
+      function getPeriodStarts() {
+        const starts = new Set(state.periodStarts || []);
+        Object.entries(state.logs).forEach(([date, log]) => {
+          if (!log.isPeriod) return;
+          const prevDate = toISODate(addDays(parseISODate(date), -1));
+          if (!state.logs[prevDate]?.isPeriod) starts.add(date);
+        });
+        if (state.profile.lastPeriodStart) starts.add(state.profile.lastPeriodStart);
+        return [...starts].sort();
+      }
+
+      function getCycleLengths() {
+        const starts = getPeriodStarts().map(parseISODate);
+        const lengths = [];
+        for (let i = 1; i < starts.length; i += 1) {
+          const length = differenceInDays(starts[i], starts[i - 1]);
+          if (length >= 15 && length <= 60) lengths.push(length);
+        }
+        return lengths;
+      }
+
+      function getAverageCycle() {
+        const lengths = getCycleLengths();
+        if (!lengths.length) return Number(state.profile.cycleLength) || 28;
+        return Math.round(lengths.reduce((sum, value) => sum + value, 0) / lengths.length);
+      }
+
+      function getLatestStartBefore(date) {
+        const starts = getPeriodStarts()
+          .map(parseISODate)
+          .filter(start => start <= date)
+          .sort((a, b) => b - a);
+        return starts[0] || parseISODate(state.profile.lastPeriodStart);
+      }
+
+      function cycleInfoFor(date) {
+        const cycleLength = getAverageCycle();
+        const periodLength = Number(state.profile.periodLength) || 5;
+        let anchor = getLatestStartBefore(date);
+        let days = differenceInDays(date, anchor);
+
+        if (days >= cycleLength) {
+          const cyclesPassed = Math.floor(days / cycleLength);
+          anchor = addDays(anchor, cyclesPassed * cycleLength);
+          days = differenceInDays(date, anchor);
+        }
+
+        if (days < 0) {
+          const cyclesBack = Math.ceil(Math.abs(days) / cycleLength);
+          anchor = addDays(anchor, -cyclesBack * cycleLength);
+          days = differenceInDays(date, anchor);
+        }
+
+        const cycleDay = days + 1;
+        const nextPeriod = addDays(anchor, cycleLength);
+        const ovulationDay = Math.max(periodLength + 1, cycleLength - 14);
+        const ovulationDate = addDays(anchor, ovulationDay - 1);
+        const fertileStart = addDays(ovulationDate, -5);
+        const fertileEnd = addDays(ovulationDate, 1);
+        const isRecordedPeriod = Boolean(state.logs[toISODate(date)]?.isPeriod);
+        const isPeriod = isRecordedPeriod || (cycleDay >= 1 && cycleDay <= periodLength);
+        const isFertile = date >= fertileStart && date <= fertileEnd;
+        const isOvulation = toISODate(date) === toISODate(ovulationDate);
+
+        let phase = 'ระยะฟอลลิคูลาร์';
+        if (isPeriod) phase = 'ช่วงมีประจำเดือน';
+        else if (isOvulation) phase = 'วันไข่ตกโดยประมาณ';
+        else if (isFertile) phase = 'ช่วงเจริญพันธุ์';
+        else if (cycleDay > ovulationDay) phase = 'ระยะลูทีล';
+
+        return {
+          anchor, cycleDay, cycleLength, periodLength, nextPeriod,
+          ovulationDate, fertileStart, fertileEnd, isPeriod, isRecordedPeriod,
+          isFertile, isOvulation, phase
+        };
+      }
+
+      function phaseContent(info) {
+        if (info.isPeriod) {
+          return {
+            pill: 'ช่วงมีประจำเดือน',
+            title: 'ให้เวลากับการพักและฟื้นตัว',
+            description: 'หากรู้สึกปวดหรืออ่อนเพลีย ลองประคบอุ่น ดื่มน้ำให้เพียงพอ และเลือกการเคลื่อนไหวเบา ๆ',
+            tips: [
+              ['☕', 'ประคบอุ่น', 'ช่วยผ่อนคลายกล้ามเนื้อบริเวณท้องน้อย'],
+              ['💧', 'ดื่มน้ำ', 'ชดเชยของเหลวและลดความรู้สึกท้องอืด'],
+              ['🌙', 'พักผ่อน', 'จัดเวลานอนและลดกิจกรรมหนักตามอาการ']
+            ]
+          };
+        }
+        if (info.isFertile) {
+          return {
+            pill: info.isOvulation ? 'วันไข่ตกโดยประมาณ' : 'ช่วงเจริญพันธุ์โดยประมาณ',
+            title: 'พลังงานและการสื่อสารอาจดีขึ้น',
+            description: 'ระดับฮอร์โมนที่เปลี่ยนแปลงอาจสัมพันธ์กับพลังงานและตกขาวที่เพิ่มขึ้น จดบันทึกเพื่อรู้จักรูปแบบของตนเอง',
+            tips: [
+              ['🌿', 'สังเกตร่างกาย', 'บันทึกตกขาว อารมณ์ และพลังงาน'],
+              ['🏃', 'เคลื่อนไหว', 'เลือกกิจกรรมที่ทำให้รู้สึกกระฉับกระเฉง'],
+              ['🛡️', 'วางแผนคุมกำเนิด', 'อย่าใช้วันที่คาดการณ์แทนวิธีคุมกำเนิด']
+            ]
+          };
+        }
+        if (info.phase === 'ระยะลูทีล') {
+          return {
+            pill: 'ระยะก่อนมีประจำเดือน',
+            title: 'สังเกตอารมณ์และอาการ PMS',
+            description: 'อาจเริ่มมีอาการคัดเต้านม ท้องอืด หรืออารมณ์เปลี่ยนแปลง การบันทึกต่อเนื่องช่วยให้เห็นรูปแบบชัดขึ้น',
+            tips: [
+              ['🥗', 'อาหารสมดุล', 'ลดอาหารเค็มจัดและคาเฟอีนหากกระตุ้นอาการ'],
+              ['🧘', 'ลดความเครียด', 'ฝึกหายใจหรือยืดเหยียดวันละเล็กน้อย'],
+              ['📝', 'ติดตาม PMS', 'บันทึกอาการเพื่อประเมินความถี่และผลกระทบ']
+            ]
+          };
+        }
+        return {
+          pill: 'ระยะหลังประจำเดือน',
+          title: 'ค่อย ๆ กลับมาสร้างพลังของคุณ',
+          description: 'หลังประจำเดือนพลังงานอาจค่อย ๆ เพิ่มขึ้น เหมาะกับการวางแผนกิจกรรมและสังเกตการเปลี่ยนแปลงของร่างกาย',
+          tips: [
+            ['🌱', 'เริ่มต้นใหม่', 'วางแผนกิจกรรมสำคัญตามระดับพลังงาน'],
+            ['🥬', 'เติมสารอาหาร', 'รับประทานโปรตีน ผัก และอาหารที่มีธาตุเหล็ก'],
+            ['📈', 'ดูแนวโน้ม', 'เปรียบเทียบอาการกับรอบก่อนหน้า']
+          ]
+        };
+      }
+
+      function renderAll() {
+        renderHeader();
+        renderDashboard();
+        renderFullCalendar();
+        renderSelectedDate();
+        renderInsightsSummary();
+        populateSettings();
+      }
+
+      function renderHeader() {
+        const hour = new Date().getHours();
+        const timeGreeting = hour < 12 ? 'อรุณสวัสดิ์' : hour < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
+        $('#greeting').textContent = state.profile.name ? `${timeGreeting}, ${state.profile.name}` : timeGreeting;
+      }
+
+      function renderDashboard() {
+        const today = new Date();
+        const todayISO = toISODate(today);
+        const info = cycleInfoFor(today);
+        const content = phaseContent(info);
+        const progress = Math.min(1, Math.max(0, info.cycleDay / info.cycleLength));
+
+        $('#cycleRing').style.setProperty('--progress', `${progress * 360}deg`);
+        $('#cycleDay').textContent = info.cycleDay;
+        $('#cyclePhase').textContent = info.phase;
+        $('#statusPill').textContent = content.pill;
+        $('#heroTitle').textContent = content.title;
+        $('#heroDescription').textContent = content.description;
+        $('#nextPeriodText').textContent = formatThaiDate(info.nextPeriod, { year: false });
+        $('#ovulationText').textContent = formatThaiDate(info.ovulationDate, { year: false });
+        $('#todayHeading').textContent = formatThaiDate(today);
+        $('#avgCycleText').textContent = `${getAverageCycle()} วัน`;
+        $('#commonSymptomText').textContent = getTopSymptoms(1)[0]?.[0] || 'ยังไม่มีข้อมูล';
+
+        const monthKey = todayISO.slice(0, 7);
+        const monthLogs = Object.keys(state.logs).filter(date => date.startsWith(monthKey)).length;
+        $('#monthLogCountText').textContent = `${monthLogs} วัน`;
+
+        const todayLog = state.logs[todayISO];
+        $('#todaySummary').innerHTML = todayLog
+          ? logSummaryHTML(todayLog, true)
+          : `<div class="rounded-3xl border border-dashed border-coral-200 bg-coral-50/50 p-6 text-center">
+              <div class="text-3xl">🌿</div>
+              <p class="font-semibold text-plum mt-3">วันนี้ยังไม่มีบันทึก</p>
+              <p class="text-sm text-slate-400 mt-1">อารมณ์ อาการ และความรู้สึกของคุณมีความหมาย</p>
+              <button data-open-log class="mt-4 rounded-xl bg-white text-coral-700 px-4 py-2.5 text-sm font-semibold shadow-sm">เพิ่มบันทึก</button>
+            </div>`;
+
+        $('#markPeriodBtn').textContent = todayLog?.isPeriod ? '✓ บันทึกประจำเดือนแล้ว' : '🩸 เริ่มประจำเดือน';
+        $('#markPeriodBtn').classList.toggle('bg-coral-50', Boolean(todayLog?.isPeriod));
+        renderMiniCalendar();
+      }
+
+      function renderMiniCalendar() {
+        const today = new Date();
+        const start = addDays(today, -3);
+        const container = $('#miniCalendar');
+        container.innerHTML = '';
+
+        for (let i = 0; i < 14; i += 1) {
+          const date = addDays(start, i);
+          const iso = toISODate(date);
+          const info = cycleInfoFor(date);
+          const log = state.logs[iso];
+          const button = document.createElement('button');
+          button.className = 'relative rounded-2xl min-h-[70px] px-1 py-2 text-center transition hover:-translate-y-1';
+
+          if (iso === toISODate(today)) button.classList.add('ring-2', 'ring-coral-400', 'ring-offset-2');
+          if (log?.isPeriod) button.classList.add('bg-coral-500', 'text-white');
+          else if (info.isOvulation) button.classList.add('bg-emerald-400', 'text-white');
+          else if (info.isFertile) button.classList.add('bg-emerald-50', 'text-emerald-700');
+          else button.classList.add('bg-white/75', 'text-slate-600');
+
+          button.innerHTML = `
+            <span class="block text-[10px] opacity-65">${shortThaiDays[date.getDay()]}</span>
+            <span class="block text-base font-bold mt-1">${date.getDate()}</span>
+            ${log && !log.isPeriod ? '<i class="absolute left-1/2 -translate-x-1/2 bottom-1.5 h-1.5 w-1.5 rounded-full bg-lilac"></i>' : ''}
+          `;
+          button.addEventListener('click', () => openLogModal(iso));
+          container.appendChild(button);
+        }
+      }
+
+      function renderFullCalendar() {
+        const container = $('#fullCalendar');
+        const year = viewMonth.getFullYear();
+        const month = viewMonth.getMonth();
+        const firstDay = new Date(year, month, 1, 12);
+        const lastDay = new Date(year, month + 1, 0, 12);
+        const startOffset = firstDay.getDay();
+        const totalCells = Math.ceil((startOffset + lastDay.getDate()) / 7) * 7;
+        $('#monthLabel').textContent = formatMonthYear(viewMonth);
+        container.innerHTML = '';
+
+        for (let i = 0; i < totalCells; i += 1) {
+          const dayNumber = i - startOffset + 1;
+          const date = new Date(year, month, dayNumber, 12);
+          const isCurrentMonth = date.getMonth() === month;
+          const iso = toISODate(date);
+          const info = cycleInfoFor(date);
+          const log = state.logs[iso];
+          const button = document.createElement('button');
+          button.className = 'calendar-cell p-2 text-left bg-white/65';
+          button.dataset.date = iso;
+
+          if (!isCurrentMonth) button.classList.add('opacity-35');
+          if (iso === toISODate(new Date())) button.classList.add('today');
+          if (iso === selectedDate) button.classList.add('selected');
+          if (log?.isPeriod) button.classList.add('day-period');
+          else if (info.isOvulation) button.classList.add('day-ovulation');
+          else if (info.isFertile) button.classList.add('day-fertile');
+          else if (info.cycleDay <= info.periodLength) button.classList.add('day-predicted');
+
+          const moodEmoji = { 'สดใส': '😊', 'สงบ': '😌', 'อ่อนไหว': '🥹', 'หงุดหงิด': '😤', 'เศร้า': '😔', 'กังวล': '😟' };
+          button.innerHTML = `
+            <span class="day-label font-semibold">${date.getDate()}</span>
+            ${log?.mood ? `<span class="hidden sm:block text-sm mt-2">${moodEmoji[log.mood] || '•'}</span>` : ''}
+            ${log && !log.isPeriod ? '<i class="symptom-dot text-lilac"></i>' : ''}
+          `;
+          button.addEventListener('click', () => {
+            selectedDate = iso;
+            renderFullCalendar();
+            renderSelectedDate();
+          });
+          container.appendChild(button);
+        }
+      }
+
+      function renderSelectedDate() {
+        const date = parseISODate(selectedDate);
+        const info = cycleInfoFor(date);
+        const log = state.logs[selectedDate];
+        const content = phaseContent(info);
+        $('#selectedDateHeading').textContent = formatThaiDate(date);
+        $('#selectedDateSummary').innerHTML = log
+          ? logSummaryHTML(log, false)
+          : `<div class="rounded-2xl bg-white/70 border border-slate-100 p-4">
+              <p class="text-sm font-semibold text-plum">${info.phase}</p>
+              <p class="text-sm text-slate-400 mt-1">ยังไม่มีบันทึกสำหรับวันนี้</p>
+            </div>`;
+        $('#editSelectedDateBtn').textContent = log ? 'แก้ไขบันทึก' : 'บันทึกข้อมูลวันนี้';
+        $('#phaseAdvice').innerHTML = content.tips.map(([icon, title, detail]) => `
+          <div class="rounded-2xl bg-white/70 border border-slate-100 p-4">
+            <span class="text-xl">${icon}</span>
+            <p class="font-semibold text-plum mt-2">${title}</p>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">${detail}</p>
+          </div>
+        `).join('');
+      }
+
+      function logSummaryHTML(log, showEditButton) {
+        const symptoms = log.symptoms || [];
+        return `
+          <div class="space-y-3">
+            <div class="flex flex-wrap gap-2">
+              ${log.isPeriod ? '<span class="rounded-full bg-coral-50 text-coral-700 px-3 py-1.5 text-xs font-semibold">🩸 มีประจำเดือน</span>' : ''}
+              ${log.flow ? `<span class="rounded-full bg-coral-50 text-coral-700 px-3 py-1.5 text-xs font-semibold">ปริมาณ ${escapeHTML(log.flow)}</span>` : ''}
+              ${log.mood ? `<span class="rounded-full bg-purple-50 text-purple-700 px-3 py-1.5 text-xs font-semibold">อารมณ์ ${escapeHTML(log.mood)}</span>` : ''}
+              <span class="rounded-full bg-amber-50 text-amber-700 px-3 py-1.5 text-xs font-semibold">ปวด ${Number(log.painLevel) || 0}/10</span>
+            </div>
+            ${symptoms.length ? `<div class="flex flex-wrap gap-2">${symptoms.map(item => `<span class="rounded-xl bg-white border border-slate-100 px-3 py-2 text-xs text-slate-600">${symptomEmoji[item] || '•'} ${escapeHTML(item)}</span>`).join('')}</div>` : ''}
+            ${log.note ? `<p class="rounded-2xl bg-white/70 border border-slate-100 p-4 text-sm text-slate-500 leading-relaxed">“${escapeHTML(log.note)}”</p>` : ''}
+            ${showEditButton ? '<button data-open-log class="w-full rounded-xl border border-coral-200 text-coral-700 px-4 py-2.5 text-sm font-semibold">แก้ไขบันทึกวันนี้</button>' : ''}
+          </div>`;
+      }
+
+      function renderInsightsSummary() {
+        const avg = getAverageCycle();
+        const lengths = getCycleLengths();
+        const totalLogs = Object.keys(state.logs).length;
+        $('#insightAvgCycle').innerHTML = `${avg} <span class="text-sm font-medium text-slate-400">วัน</span>`;
+        $('#insightPeriodLength').innerHTML = `${state.profile.periodLength} <span class="text-sm font-medium text-slate-400">วัน</span>`;
+        $('#totalLogsText').innerHTML = `${totalLogs} <span class="text-sm font-medium text-slate-400">วัน</span>`;
+
+        if (lengths.length < 2) {
+          $('#regularityText').textContent = 'รอข้อมูล';
+        } else {
+          const max = Math.max(...lengths);
+          const min = Math.min(...lengths);
+          const variation = max - min;
+          $('#regularityText').textContent = variation <= 7 ? 'สม่ำเสมอ' : 'แปรปรวน';
+          $('#regularityText').className = `text-2xl font-bold mt-2 ${variation <= 7 ? 'text-emerald-600' : 'text-amber-600'}`;
+        }
+
+        renderHistory();
+        if ($('#insightsPage').classList.contains('active')) renderCharts();
+      }
+
+      function renderHistory() {
+        const starts = getPeriodStarts().sort().reverse();
+        const container = $('#historyList');
+        if (!starts.length) {
+          container.innerHTML = '<p class="rounded-2xl border border-dashed border-slate-200 p-5 text-center text-sm text-slate-400">ยังไม่มีประวัติรอบเดือน</p>';
+          return;
+        }
+
+        container.innerHTML = starts.slice(0, 12).map((start, index) => {
+          const date = parseISODate(start);
+          const nextOlder = starts[index + 1] ? parseISODate(starts[index + 1]) : null;
+          const length = nextOlder ? differenceInDays(date, nextOlder) : null;
+          return `
+            <div class="rounded-2xl bg-white/70 border border-slate-100 p-4 flex items-center gap-4">
+              <span class="h-11 w-11 rounded-2xl bg-coral-50 text-coral-600 grid place-items-center">🩸</span>
+              <div class="min-w-0">
+                <p class="font-semibold text-plum">${formatThaiDate(date)}</p>
+                <p class="text-xs text-slate-400 mt-1">${length ? `รอบก่อนหน้าห่าง ${length} วัน` : 'จุดเริ่มต้นที่บันทึกไว้'}</p>
+              </div>
+              <button class="ml-auto text-xs font-semibold text-coral-600 no-print" data-edit-date="${start}">ดูบันทึก</button>
+            </div>`;
+        }).join('');
+      }
+
+      function getTopSymptoms(limit = 6) {
+        const counts = {};
+        Object.values(state.logs).forEach(log => {
+          (log.symptoms || []).forEach(symptom => {
+            counts[symptom] = (counts[symptom] || 0) + 1;
+          });
+        });
+        return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, limit);
+      }
+
+      function renderCharts() {
+        if (typeof Chart === 'undefined') return;
+        const lengths = getCycleLengths();
+        const cycleData = lengths.length ? lengths.slice(-8) : [getAverageCycle()];
+        const symptoms = getTopSymptoms(6);
+        const symptomLabels = symptoms.length ? symptoms.map(item => item[0]) : ['ยังไม่มีข้อมูล'];
+        const symptomValues = symptoms.length ? symptoms.map(item => item[1]) : [1];
+
+        if (cycleChart) cycleChart.destroy();
+        cycleChart = new Chart($('#cycleChart'), {
+          type: 'line',
+          data: {
+            labels: cycleData.map((_, index) => `รอบ ${index + 1}`),
+            datasets: [{
+              data: cycleData,
+              borderColor: '#f64f67',
+              backgroundColor: 'rgba(246, 79, 103, .12)',
+              fill: true,
+              tension: .38,
+              pointBackgroundColor: '#fff',
+              pointBorderColor: '#f64f67',
+              pointBorderWidth: 3,
+              pointRadius: 5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: '#9a8792' } },
+              y: {
+                suggestedMin: Math.max(15, Math.min(...cycleData) - 3),
+                suggestedMax: Math.max(...cycleData) + 3,
+                grid: { color: '#f3e9ed' },
+                ticks: { color: '#9a8792', callback: value => `${value} วัน` }
+              }
+            }
+          }
+        });
+
+        if (symptomChart) symptomChart.destroy();
+        symptomChart = new Chart($('#symptomChart'), {
+          type: 'doughnut',
+          data: {
+            labels: symptomLabels,
+            datasets: [{
+              data: symptomValues,
+              backgroundColor: symptoms.length
+                ? ['#f64f67', '#8e75c6', '#74c9b4', '#ffc36d', '#ff9db0', '#8ab7d4']
+                : ['#eee5e9'],
+              borderWidth: 0,
+              hoverOffset: 5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '68%',
+            plugins: {
+              legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 15, color: '#735e6b' } },
+              tooltip: { enabled: Boolean(symptoms.length) }
+            }
+          }
+        });
+      }
+
+      function populateSettings() {
+        $('#displayName').value = state.profile.name || '';
+        $('#lastPeriodStart').value = state.profile.lastPeriodStart;
+        $('#cycleLength').value = state.profile.cycleLength;
+        $('#periodLength').value = state.profile.periodLength;
+      }
+
+      function switchPage(page) {
+        const titles = {
+          dashboard: 'ภาพรวมรอบเดือน',
+          calendar: 'ปฏิทินของฉัน',
+          insights: 'สถิติสุขภาพ',
+          settings: 'ตั้งค่าและข้อมูล'
+        };
+        $$('.page-section').forEach(section => section.classList.remove('active'));
+        $(`#${page}Page`).classList.add('active');
+        $('#pageTitle').textContent = titles[page] || titles.dashboard;
+        $$('[data-page]').forEach(button => button.classList.toggle('active', button.dataset.page === page));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (page === 'insights') setTimeout(renderCharts, 50);
+      }
+
+      function openLogModal(dateString) {
+        selectedDate = dateString;
+        const date = parseISODate(dateString);
+        const log = state.logs[dateString];
+        const form = $('#dailyLogForm');
+        form.reset();
+        $('#logDate').value = dateString;
+        $('#logModalTitle').textContent = formatThaiDate(date);
+        $('#painLevel').value = log?.painLevel ?? 0;
+        $('#painOutput').textContent = `${log?.painLevel ?? 0}/10`;
+        $('#note').value = log?.note || '';
+
+        const isPeriodValue = log?.isPeriod ? 'yes' : 'no';
+        $(`input[name="isPeriod"][value="${isPeriodValue}"]`).checked = true;
+        if (log?.flow) {
+          const flowInput = $(`input[name="flow"][value="${log.flow}"]`);
+          if (flowInput) flowInput.checked = true;
+        }
+        if (log?.mood) {
+          const moodInput = $(`input[name="mood"][value="${log.mood}"]`);
+          if (moodInput) moodInput.checked = true;
+        }
+        (log?.symptoms || []).forEach(symptom => {
+          const input = $(`input[name="symptoms"][value="${symptom}"]`);
+          if (input) input.checked = true;
+        });
+
+        toggleFlowFieldset();
+        $('#deleteLogBtn').classList.toggle('hidden', !log);
+        $('#logModal').classList.add('open');
+        document.body.style.overflow = 'hidden';
+        setTimeout(() => $('#closeLogModal').focus(), 100);
+      }
+
+      function closeLogModal() {
+        $('#logModal').classList.remove('open');
+        document.body.style.overflow = '';
+      }
+
+      function toggleFlowFieldset() {
+        const hasPeriod = $('input[name="isPeriod"]:checked')?.value === 'yes';
+        $('#flowFieldset').classList.toggle('opacity-40', !hasPeriod);
+        $$('input[name="flow"]').forEach(input => {
+          input.disabled = !hasPeriod;
+          if (!hasPeriod) input.checked = false;
+        });
+      }
+
+      function saveDailyLog(event) {
+        event.preventDefault();
+        const date = $('#logDate').value;
+        const formData = new FormData(event.currentTarget);
+        const isPeriod = formData.get('isPeriod') === 'yes';
+        state.logs[date] = {
+          isPeriod,
+          flow: isPeriod ? (formData.get('flow') || '') : '',
+          mood: formData.get('mood') || '',
+          symptoms: formData.getAll('symptoms'),
+          painLevel: Number($('#painLevel').value),
+          note: $('#note').value.trim(),
+          updatedAt: new Date().toISOString()
+        };
+
+        if (isPeriod) {
+          const previousDate = toISODate(addDays(parseISODate(date), -1));
+          const isNewStart = !state.logs[previousDate]?.isPeriod;
+          if (isNewStart && !state.periodStarts.includes(date)) state.periodStarts.push(date);
+          state.periodStarts = [...new Set(state.periodStarts)].sort();
+          state.profile.lastPeriodStart = state.periodStarts[state.periodStarts.length - 1];
+        } else {
+          state.periodStarts = state.periodStarts.filter(start => start !== date);
+        }
+
+        saveState('บันทึกข้อมูลเรียบร้อยแล้ว');
+        closeLogModal();
+        renderAll();
+      }
+
+      function markPeriodToday() {
+        const date = toISODate(new Date());
+        const existing = state.logs[date] || {};
+        state.logs[date] = {
+          ...existing,
+          isPeriod: true,
+          flow: existing.flow || 'ปานกลาง',
+          symptoms: existing.symptoms || [],
+          painLevel: existing.painLevel || 0,
+          mood: existing.mood || '',
+          note: existing.note || '',
+          updatedAt: new Date().toISOString()
+        };
+        if (!state.periodStarts.includes(date)) state.periodStarts.push(date);
+        state.periodStarts = [...new Set(state.periodStarts)].sort();
+        state.profile.lastPeriodStart = state.periodStarts[state.periodStarts.length - 1];
+        saveState('บันทึกวันเริ่มประจำเดือนแล้ว');
+        renderAll();
+      }
+
+      function deleteCurrentLog() {
+        const date = $('#logDate').value;
+        askConfirm(
+          'ลบบันทึกวันนี้?',
+          `ข้อมูลวันที่ ${formatThaiDate(parseISODate(date))} จะถูกลบออกจากอุปกรณ์`,
+          () => {
+            delete state.logs[date];
+            state.periodStarts = state.periodStarts.filter(start => start !== date);
+            saveState('ลบบันทึกแล้ว');
+            closeLogModal();
+            renderAll();
+          }
+        );
+      }
+
+      function askConfirm(title, message, callback) {
+        $('#confirmTitle').textContent = title;
+        $('#confirmMessage').textContent = message;
+        confirmCallback = callback;
+        $('#confirmModal').classList.add('open');
+      }
+
+      function closeConfirm() {
+        $('#confirmModal').classList.remove('open');
+        confirmCallback = null;
+      }
+
+      function showToast(message) {
+        const toast = $('#toast');
+        toast.textContent = message;
+        toast.classList.add('show');
+        clearTimeout(showToast.timer);
+        showToast.timer = setTimeout(() => toast.classList.remove('show'), 2600);
+      }
+
+      function exportData() {
+        const payload = {
+          app: 'Luna Cycle',
+          exportedAt: new Date().toISOString(),
+          data: state
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `luna-cycle-backup-${toISODate(new Date())}.json`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showToast('ส่งออกข้อมูลเรียบร้อยแล้ว');
+      }
+
+      function importData(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = event => {
+          try {
+            const parsed = JSON.parse(event.target.result);
+            const imported = parsed.data || parsed;
+            if (!imported.profile || !imported.logs || !Array.isArray(imported.periodStarts)) {
+              throw new Error('Invalid structure');
+            }
+            state = {
+              ...defaultState(),
+              ...imported,
+              profile: { ...defaultState().profile, ...imported.profile }
+            };
+            saveState('นำเข้าข้อมูลเรียบร้อยแล้ว');
+            renderAll();
+          } catch (error) {
+            showToast('ไม่สามารถอ่านไฟล์นี้ได้');
+          } finally {
+            $('#importInput').value = '';
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function clearAllData() {
+        askConfirm(
+          'ล้างข้อมูลทั้งหมด?',
+          'การตั้งค่า ประวัติรอบเดือน และบันทึกสุขภาพทั้งหมดจะถูกลบ',
+          () => {
+            localStorage.removeItem(STORAGE_KEY);
+            state = defaultState();
+            viewMonth = startOfMonth(new Date());
+            selectedDate = toISODate(new Date());
+            saveState('เริ่มต้นข้อมูลใหม่แล้ว');
+            renderAll();
+          }
+        );
+      }
+
+      function bindEvents() {
+        $$('[data-page]').forEach(button => button.addEventListener('click', () => switchPage(button.dataset.page)));
+        $$('[data-page-link]').forEach(button => button.addEventListener('click', () => switchPage(button.dataset.pageLink)));
+        document.addEventListener('click', event => {
+          if (event.target.closest('[data-open-log]')) openLogModal(toISODate(new Date()));
+          const historyButton = event.target.closest('[data-edit-date]');
+          if (historyButton) openLogModal(historyButton.dataset.editDate);
+        });
+
+        $('#quickLogBtn').addEventListener('click', () => openLogModal(toISODate(new Date())));
+        $('#profileBtn').addEventListener('click', () => switchPage('settings'));
+        $('#markPeriodBtn').addEventListener('click', markPeriodToday);
+        $('#editSelectedDateBtn').addEventListener('click', () => openLogModal(selectedDate));
+        $('#closeLogModal').addEventListener('click', closeLogModal);
+        $('#logModal').addEventListener('click', event => {
+          if (event.target === $('#logModal')) closeLogModal();
+        });
+        $$('input[name="isPeriod"]').forEach(input => input.addEventListener('change', toggleFlowFieldset));
+        $('#painLevel').addEventListener('input', event => {
+          $('#painOutput').textContent = `${event.target.value}/10`;
+        });
+        $('#dailyLogForm').addEventListener('submit', saveDailyLog);
+        $('#deleteLogBtn').addEventListener('click', deleteCurrentLog);
+
+        $('#prevMonthBtn').addEventListener('click', () => {
+          viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1, 12);
+          renderFullCalendar();
+        });
+        $('#nextMonthBtn').addEventListener('click', () => {
+          viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1, 12);
+          renderFullCalendar();
+        });
+        $('#monthLabel').addEventListener('click', () => {
+          viewMonth = startOfMonth(new Date());
+          selectedDate = toISODate(new Date());
+          renderFullCalendar();
+          renderSelectedDate();
+        });
+
+        $('#settingsForm').addEventListener('submit', event => {
+          event.preventDefault();
+          state.profile.name = $('#displayName').value.trim();
+          state.profile.lastPeriodStart = $('#lastPeriodStart').value;
+          state.profile.cycleLength = Number($('#cycleLength').value);
+          state.profile.periodLength = Number($('#periodLength').value);
+          if (!state.periodStarts.includes(state.profile.lastPeriodStart)) {
+            state.periodStarts.push(state.profile.lastPeriodStart);
+          }
+          state.periodStarts = [...new Set(state.periodStarts)].sort();
+          saveState('อัปเดตการตั้งค่าแล้ว');
+          renderAll();
+        });
+
+        $('#exportBtn').addEventListener('click', exportData);
+        $('#importInput').addEventListener('change', event => importData(event.target.files[0]));
+        $('#clearDataBtn').addEventListener('click', clearAllData);
+        $('#confirmCancel').addEventListener('click', closeConfirm);
+        $('#confirmAction').addEventListener('click', () => {
+          const callback = confirmCallback;
+          closeConfirm();
+          if (callback) callback();
+        });
+        $('#confirmModal').addEventListener('click', event => {
+          if (event.target === $('#confirmModal')) closeConfirm();
+        });
+
+        document.addEventListener('keydown', event => {
+          if (event.key === 'Escape') {
+            if ($('#confirmModal').classList.contains('open')) closeConfirm();
+            else if ($('#logModal').classList.contains('open')) closeLogModal();
+          }
+        });
+      }
+
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+
+
+</body></html>
